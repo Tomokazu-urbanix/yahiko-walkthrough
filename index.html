@@ -195,7 +195,7 @@ sun.castShadow=true; sun.shadow.mapSize.set(4096,4096);
 Object.assign(sun.shadow.camera,{left:-19,right:19,top:15,bottom:-15,near:5,far:90});
 sun.shadow.bias=-0.0006; sun.shadow.normalBias=0.03;
 scene.add(sun,sun.target);
-[[3.2,4.6,2.7,0.38],[9.0,4.7,1.9,0.26],[3.2,2.2,6.3,0.22],[3.2,2.4,1.2,0.16],[9.0,2.3,1.9,0.30],[8.0,2.3,6.3,0.16],[10.9,2.3,4.5,0.14],[10.6,2.3,6.2,0.14]].forEach(a=>{ const p=new THREE.PointLight(0xfff0dd,a[3],9,2); p.position.set(a[0],a[1],a[2]); scene.add(p); });
+[[3.2,4.6,2.7,0.38],[9.0,4.7,1.9,0.26],[3.2,2.2,6.3,0.22],[3.2,2.4,1.2,0.16],[9.0,2.3,1.9,0.30],[8.0,2.3,6.3,0.16],[10.9,2.3,4.5,0.14],[10.6,2.3,6.2,0.14],[1.5,2.5,6.4,0.20],[4.7,2.5,6.4,0.20]].forEach(a=>{ const p=new THREE.PointLight(0xfff0dd,a[3],9,2); p.position.set(a[0],a[1],a[2]); scene.add(p); });
 
 /* ---- materials */
 function lin(a,b){ return new THREE.Color().setRGB((a[0]+b[0])/2,(a[1]+b[1])/2,(a[2]+b[2])/2); }
@@ -251,6 +251,7 @@ function material(name){
     if(!d) d=[[0.6,0.6,0.6],[0.6,0.6,0.6],0.8,0];
     m=new THREE.MeshStandardMaterial({roughness:d[2],metalness:d[3],side:THREE.DoubleSide,vertexColors:true,shadowSide:THREE.DoubleSide});
     if(d[5]){ m.map=tex(d[5],d[0],d[1]); } else { m.color=lin(d[0],d[1]); }
+    if(name==='uplight'){ m.emissive=new THREE.Color(0xffe2b0); m.emissiveIntensity=1.6; }
     matOrig[name]={map:m.map,color:m.color.clone(),rough:d[2]};
   }
   m.clippingPlanes=[clipPlane]; m.clipShadows=false;
@@ -694,7 +695,8 @@ function resize(){ const w=canvas.clientWidth,h=canvas.clientHeight; if(!w||!h) 
   const half=7.6; ortho.left=-half*w/h; ortho.right=half*w/h; ortho.top=half; ortho.bottom=-half; ortho.updateProjectionMatrix(); }
 window.addEventListener('resize',resize); if(window.ResizeObserver) new ResizeObserver(resize).observe(document.body);
 
-const where=$('where');
+const where=$('where'); const UP=new THREE.Vector3(0,1,0);
+function headroom(){ o.set(P.x,P.feet+1.3,P.z); ray.set(o,UP); ray.far=12; const h=ray.intersectObjects(pickables,false); for(const k of h){ if(k.object.userData.mat==='glass') continue; return k.distance+1.3; } return null; }
 let last=performance.now(), tick=0;
 function loop(now){
   requestAnimationFrame(loop);
@@ -705,7 +707,7 @@ function loop(now){
   const ps=plan2d?0.55/Math.sqrt(ortho.zoom):0.3; pinGroup.children.forEach(s=>s.scale.set(ps,ps,1));
   if(plan2d){ marker.position.set(P.x,Math.min(P.feet+1.0,clipPlane.constant-0.05),P.z); marker.rotation.set(-Math.PI/2,P.yaw,0); }
   renderer.render(scene,plan2d?ortho:camera);
-  if((tick++%12)===0){ const up=P.feet>1.6; where.textContent=(up?'2階':'1階')+' ／ 目線 '+(P.feet+camEye-(up?FL2:FL1)).toFixed(2)+' m'+(state.noclip?' ／ 壁抜け中 (Q・Eで上下)':''); }
+  if((tick++%12)===0){ const up=P.feet>1.6; const hr=state.view==='3d'?headroom():null; where.textContent=(P.feet<0.15?'屋外':(up?'2階':'1階'))+' ／ 目線 '+camEye.toFixed(2)+' m'+(hr!==null?' ／ 頭上まで '+hr.toFixed(2)+' m':'')+(state.noclip?' ／ 壁抜け中 (Q・Eで上下)':''); }
 }
 
 fetch('model.json').then(r=>{ if(!r.ok) throw new Error(r.status); return r.json(); }).then(recs=>{
@@ -714,7 +716,7 @@ fetch('model.json').then(r=>{ if(!r.ok) throw new Error(r.status); return r.json
   plan=normalize(stored); applyMats(); renderAll(); syncEye(); setTab('walk'); flush(); goView('ent'); resize(); msg.style.display='none'; window.__ready=true; requestAnimationFrame(loop);
   if(!stored){ fetch('plan.json').then(r=>r.ok?r.json():null).then(p=>{ if(p){ plan=normalize(p); applyMats(); renderAll(); } }).catch(()=>{}); }
 }).catch(e=>{ msg.textContent='モデルを読み込めませんでした。ページを開き直してください。'; console.error(e); });
-window.__twin={P,state,goView,setTab,setView,doors,FORM,loadCollected,renderMemos,drawPins,get plan(){ return plan; },sim:function(n,k){ keys[k||'KeyW']=true; for(let i=0;i<n;i++){ step(0.03); updateDoors(); } keys[k||'KeyW']=false; return JSON.stringify(P); }};
+window.__twin={P,state,goView,setTab,setView,doors,headroom,FORM,loadCollected,renderMemos,drawPins,get plan(){ return plan; },sim:function(n,k){ keys[k||'KeyW']=true; for(let i=0;i<n;i++){ step(0.03); updateDoors(); } keys[k||'KeyW']=false; return JSON.stringify(P); }};
 })();
 </script>
 </body>

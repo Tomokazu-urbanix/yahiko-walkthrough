@@ -95,12 +95,14 @@ select{width:auto}
           <button type="button" data-v="ent">玄関</button><button type="button" data-v="s1">カウンター前</button>
           <button type="button" data-v="s2">吹抜の見上げ</button><button type="button" data-v="s3">2階客席</button>
           <button type="button" data-v="s5">2階 窓側</button><button type="button" data-v="stair">階段の下</button>
+          <button type="button" data-v="lab">クローズドラボ</button><button type="button" data-v="wc">洗面・トイレ</button>
+          <button type="button" data-v="pantry">食品庫</button><button type="button" data-v="locker">更衣室</button>
         </div></section>
       <section><h2>目線の高さ</h2>
         <div class="grid" id="eye">
           <button type="button" data-v="1.55">立つ 1.55m</button><button type="button" data-v="1.15"><kbd>C</kbd>座る 1.15m</button>
         </div></section>
-      <div class="help">図面から起こしたモデルです。高さと納まりには仮定を含みます。扉は開きません。<kbd>N</kbd> で壁を通り抜けられます。平面ビューでは、クリックした場所に立てます。</div>
+      <div class="help">図面から起こしたモデルです。高さと納まりには仮定を含みます。扉は近づくと開きます。<kbd>N</kbd> で壁を通り抜けられます。平面ビューでは、クリックした場所に立てます。</div>
     </div>
 
     <div class="pane" id="pane-memo">
@@ -191,7 +193,7 @@ sun.castShadow=true; sun.shadow.mapSize.set(4096,4096);
 Object.assign(sun.shadow.camera,{left:-13,right:13,top:11,bottom:-11,near:5,far:80});
 sun.shadow.bias=-0.0006; sun.shadow.normalBias=0.03;
 scene.add(sun,sun.target);
-[[3.2,4.6,2.7,0.38],[9.0,4.7,1.9,0.26],[3.2,2.2,6.3,0.22],[3.2,2.4,1.2,0.16]].forEach(a=>{ const p=new THREE.PointLight(0xfff0dd,a[3],9,2); p.position.set(a[0],a[1],a[2]); scene.add(p); });
+[[3.2,4.6,2.7,0.38],[9.0,4.7,1.9,0.26],[3.2,2.2,6.3,0.22],[3.2,2.4,1.2,0.16],[9.0,2.3,1.9,0.30],[8.0,2.3,6.3,0.16],[10.9,2.3,4.5,0.14],[10.6,2.3,6.2,0.14]].forEach(a=>{ const p=new THREE.PointLight(0xfff0dd,a[3],9,2); p.position.set(a[0],a[1],a[2]); scene.add(p); });
 
 /* ---- materials */
 function lin(a,b){ return new THREE.Color().setRGB((a[0]+b[0])/2,(a[1]+b[1])/2,(a[2]+b[2])/2); }
@@ -291,10 +293,22 @@ const guards=[];
 /* ---- 確定仕様 : 小屋組あらわし + 木の手すり */
 const state={eye:1.55,noclip:false,view:'3d',tab:'walk'};
 let colliders=[], pickables=[];
+const doors={};            // tag -> {x,z,y,r,open}  近づくと開く(消える)扉
+function setupDoors(){
+  groups.forEach(g=>{ if(g.tag.indexOf('door')!==0) return; const b=g.mesh.geometry.boundingBox; const d=doors[g.tag]||(doors[g.tag]={box:new THREE.Box3(),open:false}); d.box.union(b); });
+  for(const k in doors){ const d=doors[k], c=d.box.getCenter(new THREE.Vector3()), sz=d.box.getSize(new THREE.Vector3()); d.x=c.x; d.z=c.z; d.y=d.box.min.y; d.r=1.15+Math.max(sz.x,sz.z)/2; }
+}
+function updateDoors(){
+  let changed=false;
+  for(const k in doors){ const d=doors[k]; const near=state.view==='3d'&&Math.hypot(P.x-d.x,P.z-d.z)<(d.open?d.r+0.25:d.r)&&Math.abs(P.feet-d.y)<1.2;
+    if(near!==d.open){ d.open=near; changed=true; } }
+  if(changed) applyFixed();
+}
 function applyFixed(){
   groups.forEach(g=>{ const t=g.tag; let v=true;
     if(t==='cB_board'||t==='cC_panel'||t==='cC_back'||t==='cD_white') v=false;
     else if(t==='ww'||t.indexOf('tA_')===0) v=false;
+    else if(doors[t]&&doors[t].open) v=false;
     g.mesh.visible=v; });
   colliders=groups.filter(g=>g.col&&g.mesh.visible).map(g=>g.mesh).concat(guards);
   pickables=groups.filter(g=>g.mesh.visible).map(g=>g.mesh);
@@ -304,7 +318,8 @@ function applyFixed(){
 const P={x:3.6,z:6.5,feet:FL1,yaw:0,pitch:0};
 const VIEWS={
   ent:[3.6,6.7,FL1,1.55, 3.3,1.0,2.4], s1:[5.9,5.0,FL1,1.55, 0.6,1.2,3.0], s2:[1.0,4.9,FL1,1.55, 6.37,1.9,4.2],
-  s3:[11.3,0.7,FL2,1.55, 2.0,3.6,4.3], s5:[6.9,3.0,FL2,1.15, 11.83,2.3,4.3], stair:[5.6,4.1,FL1,1.55, 9.6,4.1,3.2]
+  s3:[11.3,0.7,FL2,1.55, 2.0,3.6,4.3], s5:[6.9,3.0,FL2,1.15, 11.83,2.3,4.3], stair:[5.6,4.1,FL1,1.55, 9.6,4.1,3.2],
+  lab:[6.9,1.25,FL1,1.55, 10.6,1.6,1.5], wc:[7.9,5.75,FL1,1.55, 7.9,7.1,1.2], pantry:[11.35,5.1,FL1,1.55, 10.4,4.2,1.2], locker:[11.3,5.9,FL1,1.55, 10.0,7.0,1.2]
 };
 function faceTo(tx,ty,tz){ const dx=tx-P.x, dz=tz-P.z, dy=ty-(P.feet+state.eye); P.yaw=Math.atan2(-dx,-dz); P.pitch=Math.max(-1.3,Math.min(1.3,Math.atan2(dy,Math.hypot(dx,dz)))); }
 function goView(k){ const v=VIEWS[k]; P.x=v[0]; P.z=v[1]; P.feet=v[2]; state.eye=v[3]; faceTo(v[4],v[6],v[5]); setView('3d'); syncEye(); }
@@ -666,7 +681,7 @@ function loop(now){
   requestAnimationFrame(loop);
   const dt=Math.min(0.05,(now-last)/1000); last=now;
   camEye+=(state.eye-camEye)*Math.min(1,dt*8);
-  step(dt);
+  step(dt); updateDoors();
   const plan2d=state.view!=='3d';
   const ps=plan2d?0.55/Math.sqrt(ortho.zoom):0.3; pinGroup.children.forEach(s=>s.scale.set(ps,ps,1));
   if(plan2d){ marker.position.set(P.x,Math.min(P.feet+1.0,clipPlane.constant-0.05),P.z); marker.rotation.set(-Math.PI/2,P.yaw,0); }
@@ -675,12 +690,12 @@ function loop(now){
 }
 
 fetch('model.json').then(r=>{ if(!r.ok) throw new Error(r.status); return r.json(); }).then(recs=>{
-  buildModel(recs); applyFixed();
+  buildModel(recs); setupDoors(); applyFixed();
   let stored=null; try{ stored=JSON.parse(localStorage.getItem(KEY)||'null'); }catch(e){}
   plan=normalize(stored); applyMats(); renderAll(); syncEye(); setTab('walk'); flush(); goView('ent'); resize(); msg.style.display='none'; window.__ready=true; requestAnimationFrame(loop);
   if(!stored){ fetch('plan.json').then(r=>r.ok?r.json():null).then(p=>{ if(p){ plan=normalize(p); applyMats(); renderAll(); } }).catch(()=>{}); }
 }).catch(e=>{ msg.textContent='モデルを読み込めませんでした。ページを開き直してください。'; console.error(e); });
-window.__twin={P,state,goView,setTab,setView,FORM,loadCollected,renderMemos,drawPins,get plan(){ return plan; },sim:function(n,k){ keys[k||'KeyW']=true; for(let i=0;i<n;i++) step(0.03); keys[k||'KeyW']=false; return JSON.stringify(P); }};
+window.__twin={P,state,goView,setTab,setView,doors,FORM,loadCollected,renderMemos,drawPins,get plan(){ return plan; },sim:function(n,k){ keys[k||'KeyW']=true; for(let i=0;i<n;i++){ step(0.03); updateDoors(); } keys[k||'KeyW']=false; return JSON.stringify(P); }};
 })();
 </script>
 </body>

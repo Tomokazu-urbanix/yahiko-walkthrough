@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>食の学校 弥彦 ウォークスルー</title>
+<style>
+/* layout: 画面いっぱいの3Dビュー。左上に操作パネル(案の切替・視点)、下に操作ヒント */
+:root{
+  --panel:rgba(250,250,247,.93); --ink:#1f2a2c; --muted:#5b6869; --line:#cfd6d2; --accent:#0e6b62; --on-accent:#ffffff; --sky:#dfe9ee;
+  --font-body:"Hiragino Kaku Gothic ProN","Yu Gothic UI","Meiryo",system-ui,sans-serif;
+  color-scheme:light;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){ --panel:rgba(24,31,32,.93); --ink:#e6ecea; --muted:#9aa9a8; --line:#34403f; --accent:#5cc7b8; --on-accent:#0c1a19; color-scheme:dark; }
+}
+:root[data-theme="dark"]{ --panel:rgba(24,31,32,.93); --ink:#e6ecea; --muted:#9aa9a8; --line:#34403f; --accent:#5cc7b8; --on-accent:#0c1a19; color-scheme:dark; }
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--sky);color:var(--ink);font-family:var(--font-body);font-size:13px;line-height:1.5;overflow:hidden;position:relative}
+canvas{display:block;width:100%;height:100%;outline:none;cursor:grab}
+canvas.locked{cursor:none}
+#panel{position:absolute;left:12px;top:12px;width:250px;max-height:calc(100% - 24px);overflow-y:auto;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 12px 10px;display:flex;flex-direction:column;gap:12px;backdrop-filter:blur(6px)}
+#panel.min > section, #panel.min > .foot{display:none}
+header{display:flex;align-items:flex-start;justify-content:space-between;gap:8px}
+h1{font-size:14px;margin:0;line-height:1.35;font-weight:700}
+h2{font-size:11px;margin:0 0 5px;color:var(--muted);font-weight:700;letter-spacing:.05em}
+.opts{display:flex;flex-direction:column;gap:4px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:4px}
+button{font:inherit;color:var(--ink);background:transparent;border:1px solid var(--line);border-radius:6px;padding:5px 8px;cursor:pointer;text-align:left;display:flex;gap:6px;align-items:baseline}
+button:hover{border-color:var(--accent)}
+button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--on-accent);font-weight:700}
+button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+kbd{font:inherit;font-size:10.5px;border:1px solid currentColor;border-radius:3px;padding:0 4px;opacity:.7;flex:none}
+#min{padding:2px 7px;flex:none}
+.foot{color:var(--muted);font-size:11.5px;border-top:1px solid var(--line);padding-top:8px}
+#hint{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:6px 14px;white-space:nowrap;pointer-events:none;max-width:calc(100% - 24px);overflow:hidden;text-overflow:ellipsis}
+#where{position:absolute;right:12px;top:12px;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:6px 10px;font-variant-numeric:tabular-nums;pointer-events:none}
+#msg{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:15px;background:var(--sky);color:#1f2a2c;padding:24px;text-align:center}
+#cross{position:absolute;left:50%;top:50%;width:6px;height:6px;margin:-3px;border-radius:50%;background:rgba(255,255,255,.75);box-shadow:0 0 0 1px rgba(0,0,0,.35);pointer-events:none;display:none}
+</style>
+</head>
+<body>
+<canvas id="c" tabindex="0" aria-label="建物内の3Dビュー"></canvas>
+<div id="cross"></div>
+
+<div id="panel">
+  <header><h1>食の学校 弥彦<br>ウォークスルー</h1><button type="button" id="min" aria-label="パネルをたたむ">−</button></header>
+  <section>
+    <h2>天井</h2>
+    <div class="opts" id="ceil">
+      <button type="button" data-v="A"><kbd>1</kbd>小屋組あらわし</button>
+      <button type="button" data-v="B"><kbd>2</kbd>板張り＋梁あらわし</button>
+      <button type="button" data-v="C"><kbd>3</kbd>フラット天井(木)</button>
+      <button type="button" data-v="D"><kbd>4</kbd>フラット天井(白)</button>
+    </div>
+  </section>
+  <section>
+    <h2>と通り(吹抜と2階客席の間)</h2>
+    <div class="opts" id="tori">
+      <button type="button" data-v="W"><kbd>5</kbd>腰壁＋ブレース</button>
+      <button type="button" data-v="R"><kbd>6</kbd>木の手すり＋ブレース</button>
+    </div>
+  </section>
+  <section>
+    <h2>視点へ移動</h2>
+    <div class="grid" id="views">
+      <button type="button" data-v="ent">玄関</button>
+      <button type="button" data-v="s1">カウンター前</button>
+      <button type="button" data-v="s2">吹抜の見上げ</button>
+      <button type="button" data-v="s3">2階客席</button>
+      <button type="button" data-v="s5">2階 窓側</button>
+      <button type="button" data-v="stair">階段の下</button>
+    </div>
+  </section>
+  <section>
+    <h2>目線の高さ</h2>
+    <div class="grid" id="eye">
+      <button type="button" data-v="1.55">立つ 1.55m</button>
+      <button type="button" data-v="1.15"><kbd>C</kbd>座る 1.15m</button>
+    </div>
+  </section>
+  <div class="foot">図面から起こしたモデルです。高さと納まりには仮定を含みます。<br>扉は開きません。<kbd>N</kbd> で壁を通り抜けられます。</div>
+</div>
+<div id="where"></div>
+<div id="hint">画面をクリックして開始 ／ W A S D・矢印キーで移動 ／ マウスで見回す ／ Shiftで速く ／ Escで解除</div>
+<div id="msg">モデルを読み込んでいます…</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+(function(){
+"use strict";
+const $=id=>document.getElementById(id);
+const msg=$('msg');
+if(!window.THREE){ msg.textContent='3Dライブラリを読み込めませんでした。ネットワークを確認して開き直してください。'; return; }
+const canvas=$('c');
+let renderer;
+try{ renderer=new THREE.WebGLRenderer({canvas,antialias:true}); }
+catch(e){ msg.textContent='この環境では3D表示(WebGL)が使えません。別のブラウザで開いてください。'; return; }
+renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,2));
+renderer.outputEncoding=THREE.sRGBEncoding;
+renderer.toneMapping=THREE.ACESFilmicToneMapping; renderer.toneMappingExposure=0.82;
+renderer.shadowMap.enabled=true; renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+
+const FL1=0.2, FL2=3.05;
+const scene=new THREE.Scene(); scene.background=new THREE.Color(0xdfe9ee);
+const camera=new THREE.PerspectiveCamera(68,1,0.05,300); camera.rotation.order='YXZ';
+
+/* ---- light : 南東の太陽 + 空の拡散光 + 室内の補助光 */
+scene.add(new THREE.HemisphereLight(0xf4f7fa,0xcdbfac,0.52));
+scene.add(new THREE.AmbientLight(0xffffff,0.10));
+[[1,0.35,0.6,0.26],[-0.7,0.25,-1,0.16],[-1,0.5,0.8,0.10]].forEach(a=>{ const d=new THREE.DirectionalLight(0xffffff,a[3]); d.position.set(a[0],a[1],a[2]); scene.add(d); });
+const sun=new THREE.DirectionalLight(0xfff1dc,1.7);
+const travel=new THREE.Vector3(0.50,-0.62,-0.55).normalize();
+sun.target.position.set(5.9,2.5,3.6); sun.position.copy(sun.target.position).addScaledVector(travel,-40);
+sun.castShadow=true; sun.shadow.mapSize.set(4096,4096);
+Object.assign(sun.shadow.camera,{left:-13,right:13,top:11,bottom:-11,near:5,far:80});
+sun.shadow.bias=-0.0006; sun.shadow.normalBias=0.03;
+scene.add(sun,sun.target);
+[[3.2,4.6,2.7,0.38],[9.0,4.7,1.9,0.26],[3.2,2.2,6.3,0.22],[3.2,2.4,1.2,0.16]].forEach(a=>{ const p=new THREE.PointLight(0xfff0dd,a[3],9,2); p.position.set(a[0],a[1],a[2]); scene.add(p); });
+
+/* ---- materials (色はパース用モデルと同じ値) */
+function lin(a,b){ return new THREE.Color().setRGB((a[0]+b[0])/2,(a[1]+b[1])/2,(a[2]+b[2])/2); }
+function tex(kind,c1,c2){
+  const S=256, cv=document.createElement('canvas'); cv.width=cv.height=S; const g=cv.getContext('2d');
+  const mid=lin(c1,c2), base=mid.clone().convertLinearToSRGB();
+  function shade(f){ const c=base.clone().multiplyScalar(f); return 'rgb('+Math.round(Math.min(1,c.r)*255)+','+Math.round(Math.min(1,c.g)*255)+','+Math.round(Math.min(1,c.b)*255)+')'; }
+  let seed=kind.length*7919+Math.round(c1[0]*1000);
+  const rnd=()=>{ seed=(seed*1664525+1013904223)%4294967296; return seed/4294967296; };
+  g.fillStyle=shade(1); g.fillRect(0,0,S,S);
+  const boards=kind==='boards'?8:(kind==='lam'?16:0);
+  if(boards){ const h=S/boards; for(let i=0;i<boards;i++){ g.fillStyle=shade(0.92+rnd()*0.16); g.fillRect(0,i*h,S,h); g.fillStyle='rgba(0,0,0,'+(kind==='lam'?0.10:0.28)+')'; g.fillRect(0,i*h,S,1); } }
+  if(kind!=='plain'){ for(let i=0;i<220;i++){ const y=rnd()*S, a=0.02+rnd()*0.04; g.fillStyle=(rnd()<0.5?'rgba(0,0,0,':'rgba(255,255,255,')+a+')'; g.fillRect(0,y,S,1+rnd()*1.5); } }
+  else { for(let i=0;i<900;i++){ g.fillStyle=(rnd()<0.5?'rgba(0,0,0,':'rgba(255,255,255,')+(0.02+rnd()*0.04)+')'; g.fillRect(rnd()*S,rnd()*S,2+rnd()*5,2+rnd()*5); } }
+  const t=new THREE.CanvasTexture(cv); t.wrapS=t.wrapT=THREE.RepeatWrapping; t.encoding=THREE.sRGBEncoding; t.anisotropy=8; return t;
+}
+// name: [c1, c2, roughness, metalness, grainAxis(0:x 1:up 2:plan-y), texture kind, metres per repeat]
+const WOOD_ST=[[0.62,0.42,0.24],[0.80,0.60,0.38]], CEDAR=[[0.56,0.36,0.20],[0.78,0.57,0.36]];
+const MATDEF={
+  st:[...WOOD_ST,0.6,0,0,'grain',1.3], st_y:[...WOOD_ST,0.6,0,2,'grain',1.3], st_v:[...WOOD_ST,0.6,0,1,'grain',1.3],
+  cedar:[...CEDAR,0.6,0,0,'grain',1.3], cedar_v:[...CEDAR,0.6,0,1,'grain',1.3],
+  cedar_ceiling:[[0.55,0.36,0.21],[0.80,0.60,0.38],0.65,0,0,'boards',1.2],
+  bm:[[0.50,0.30,0.15],[0.60,0.38,0.21],0.55,0,0,'lam',0.54],
+  hinoki:[[0.74,0.56,0.36],[0.88,0.72,0.50],0.55,0,1,'grain',1.3], tamo:[[0.66,0.50,0.32],[0.82,0.67,0.46],0.45,0,0,'grain',1.3],
+  oak:[[0.36,0.20,0.11],[0.56,0.34,0.20],0.4,0,0,'boards',0.72], plywood:[[0.66,0.52,0.34],[0.78,0.64,0.45],0.7,0,0,'grain',1.6],
+  wall_white:[[0.86,0.855,0.84],[0.86,0.855,0.84],0.9,0], mortar:[[0.33,0.33,0.32],[0.47,0.465,0.45],0.55,0,0,'plain',2.4],
+  concrete:[[0.42,0.42,0.41],[0.58,0.57,0.55],0.85,0], brick:[[0.45,0.20,0.12],[0.68,0.36,0.22],0.9,0,0,'plain',0.6],
+  kamado:[[0.80,0.76,0.66],[0.80,0.76,0.66],0.95,0], melamine:[[0.9,0.9,0.9],[0.9,0.9,0.9],0.3,0], tile:[[0.86,0.86,0.84],[0.86,0.86,0.84],0.25,0],
+  stainless:[[0.62,0.62,0.63],[0.62,0.62,0.63],0.35,0.25], sink:[[0.25,0.25,0.26],[0.25,0.25,0.26],0.35,0.3],
+  steel:[[0.10,0.10,0.11],[0.10,0.10,0.11],0.45,0.3], black_metal:[[0.02,0.02,0.02],[0.02,0.02,0.02],0.4,0.3],
+  black:[[0.012,0.012,0.012],[0.012,0.012,0.012],0.5,0], roof_black:[[0.012,0.012,0.013],[0.012,0.012,0.013],0.42,0.3],
+  yakisugi:[[0.010,0.010,0.011],[0.045,0.043,0.042],0.62,0], gravel:[[0.36,0.34,0.30],[0.60,0.57,0.51],0.95,0],
+  leaf:[[0.05,0.14,0.03],[0.20,0.36,0.08],0.8,0], uplight:[[1,0.8,0.5],[1,0.8,0.5],0.5,0]
+};
+const BOOK=[[0.55,0.16,0.12],[0.14,0.25,0.42],[0.75,0.62,0.30],[0.20,0.38,0.26],[0.80,0.76,0.68],[0.42,0.30,0.45],[0.25,0.25,0.27]];
+const matCache={};
+function material(name){
+  if(matCache[name]) return matCache[name];
+  let m;
+  if(name==='glass'){ m=new THREE.MeshStandardMaterial({color:0xcfe3e6,transparent:true,opacity:0.14,roughness:0.05,metalness:0,side:THREE.DoubleSide,depthWrite:false}); }
+  else{
+    let d=MATDEF[name];
+    if(!d && name.indexOf('book')===0){ const c=BOOK[+name.slice(4)%BOOK.length]; d=[c,c,0.8,0]; }
+    if(!d) d=[[0.6,0.6,0.6],[0.6,0.6,0.6],0.8,0];
+    m=new THREE.MeshStandardMaterial({roughness:d[2],metalness:d[3],side:THREE.DoubleSide,vertexColors:true,shadowSide:THREE.DoubleSide});
+    if(d[5]){ m.map=tex(d[5],d[0],d[1]); } else { m.color=lin(d[0],d[1]); }
+  }
+  matCache[name]=m; return m;
+}
+
+/* ---- model */
+const groups=[];           // {tag, col, mesh}
+function b64(s){ const bin=atob(s), u=new Uint8Array(bin.length); for(let i=0;i<bin.length;i++) u[i]=bin.charCodeAt(i); return u; }
+function buildModel(recs){
+  recs.forEach(r=>{
+    const q=new Int16Array(b64(r.p).buffer), jit=b64(r.j), n=r.n;
+    const pos=new Float32Array(n*3), colr=new Float32Array(n*3), uv=new Float32Array(n*2);
+    for(let i=0;i<n;i++){ pos[i*3]=q[i*3]/1000; pos[i*3+1]=q[i*3+2]/1000; pos[i*3+2]=q[i*3+1]/1000; const f=jit[i]/200; colr[i*3]=colr[i*3+1]=colr[i*3+2]=f; }
+    const d=MATDEF[r.mat];
+    if(d && d[5]){
+      const ga=d[4], S=d[6], a=new THREE.Vector3(), b=new THREE.Vector3(), c=new THREE.Vector3(), nn=new THREE.Vector3();
+      for(let t=0;t<n;t+=3){
+        a.fromArray(pos,t*3); b.fromArray(pos,t*3+3); c.fromArray(pos,t*3+6);
+        nn.subVectors(b,a).cross(c.clone().sub(a));
+        const ax=[Math.abs(nn.x),Math.abs(nn.y),Math.abs(nn.z)], na=ax.indexOf(Math.max(ax[0],ax[1],ax[2]));
+        const rest=[0,1,2].filter(k=>k!==na); let ua=rest[0], va=rest[1];
+        if(rest.indexOf(ga)===1){ ua=rest[1]; va=rest[0]; }
+        for(let k=0;k<3;k++){ uv[(t+k)*2]=pos[(t+k)*3+ua]/S; uv[(t+k)*2+1]=pos[(t+k)*3+va]/S; }
+      }
+    }
+    const g=new THREE.BufferGeometry();
+    g.setAttribute('position',new THREE.BufferAttribute(pos,3)); g.setAttribute('color',new THREE.BufferAttribute(colr,3)); g.setAttribute('uv',new THREE.BufferAttribute(uv,2));
+    g.computeVertexNormals(); g.computeBoundingBox(); g.computeBoundingSphere();
+    const mesh=new THREE.Mesh(g,material(r.mat));
+    mesh.castShadow=r.mat!=='glass'; mesh.receiveShadow=r.mat!=='glass'; if(r.mat==='glass') mesh.renderOrder=2;
+    scene.add(mesh); groups.push({tag:r.tag,col:r.col,mesh,mat:r.mat});
+  });
+  const gr=new THREE.Mesh(new THREE.PlaneGeometry(400,400),new THREE.MeshStandardMaterial({color:0x8b8f7c,roughness:1}));
+  gr.rotation.x=-Math.PI/2; gr.position.y=-0.01; gr.receiveShadow=true; scene.add(gr);
+}
+
+/* ---- 見えない柵 : 階段の吹抜側(手すりのみ)から落ちないようにする */
+const guards=[];
+(function(){
+  const x0=6.45,x1=9.57,z=4.50,y0=FL1+0.2,y1=FL2+0.05,H=1.1;
+  const g=new THREE.BufferGeometry();
+  g.setAttribute('position',new THREE.BufferAttribute(new Float32Array([x0,y0-0.2,z, x1,y1-0.2,z, x1,y1+H,z, x0,y0-0.2,z, x1,y1+H,z, x0,y0+H,z]),3));
+  g.computeBoundingBox(); g.computeBoundingSphere();
+  const m=new THREE.Mesh(g,new THREE.MeshBasicMaterial({visible:false,side:THREE.DoubleSide})); scene.add(m); guards.push(m);
+})();
+
+/* ---- options */
+const state={ceil:'A',tori:'W',eye:1.55,noclip:false};
+let colliders=[];
+function applyState(){
+  groups.forEach(g=>{
+    let v=true; const t=g.tag;
+    if(t==='cB_board') v=state.ceil==='B';
+    else if(t==='cC_panel'||t==='cC_back') v=state.ceil==='C';
+    else if(t==='cD_white') v=state.ceil==='D';
+    else if(t==='hiuchi3') v=state.ceil==='A';
+    else if(t==='rafter') v=state.ceil==='A';
+    else if(t==='ww'||t.indexOf('tA_')===0) v=state.tori==='W';
+    else if(t==='rail'||t.indexOf('tB_')===0) v=state.tori==='R';
+    g.mesh.visible=v;
+  });
+  colliders=groups.filter(g=>g.col&&g.mesh.visible).map(g=>g.mesh).concat(guards);
+  [['ceil',state.ceil],['tori',state.tori],['eye',String(state.eye)]].forEach(p=>{
+    document.querySelectorAll('#'+p[0]+' button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===p[1]?'true':'false'));
+  });
+}
+document.querySelectorAll('#ceil button').forEach(b=>b.addEventListener('click',()=>{ state.ceil=b.dataset.v; applyState(); canvas.focus(); }));
+document.querySelectorAll('#tori button').forEach(b=>b.addEventListener('click',()=>{ state.tori=b.dataset.v; applyState(); canvas.focus(); }));
+document.querySelectorAll('#eye button').forEach(b=>b.addEventListener('click',()=>{ state.eye=+b.dataset.v; applyState(); canvas.focus(); }));
+$('min').addEventListener('click',()=>{ const p=$('panel'); p.classList.toggle('min'); $('min').textContent=p.classList.contains('min')?'＋':'−'; });
+
+/* ---- player */
+const P={x:3.6,z:6.5,feet:FL1,yaw:0,pitch:0};
+// [x, plan-y, floor, eye, target x, target plan-y, target height]
+const VIEWS={
+  ent:[3.6,6.7,FL1,1.55, 3.3,1.0,2.4], s1:[5.9,5.0,FL1,1.55, 0.6,1.2,3.0], s2:[1.0,4.9,FL1,1.55, 6.37,1.9,4.2],
+  s3:[11.3,0.7,FL2,1.55, 2.0,3.6,4.3], s5:[6.9,3.0,FL2,1.15, 11.83,2.3,4.3], stair:[5.6,4.1,FL1,1.55, 9.6,4.1,3.2]
+};
+function goView(k){
+  const v=VIEWS[k]; P.x=v[0]; P.z=v[1]; P.feet=v[2]; state.eye=v[3];
+  const dx=v[4]-v[0], dz=v[5]-v[1], dy=v[6]-(v[2]+v[3]);
+  P.yaw=Math.atan2(-dx,-dz); P.pitch=Math.atan2(dy,Math.hypot(dx,dz)); applyState();
+}
+document.querySelectorAll('#views button').forEach(b=>b.addEventListener('click',()=>{ goView(b.dataset.v); canvas.focus(); }));
+
+const keys={};
+window.addEventListener('keydown',e=>{
+  if(e.target&&e.target.tagName==='BUTTON'&&(e.code==='Space'||e.code==='Enter')) return;
+  keys[e.code]=true;
+  const c={Digit1:'A',Digit2:'B',Digit3:'C',Digit4:'D'}[e.code];
+  if(c){ state.ceil=c; applyState(); }
+  if(e.code==='Digit5'){ state.tori='W'; applyState(); }
+  if(e.code==='Digit6'){ state.tori='R'; applyState(); }
+  if(e.code==='KeyC'){ state.eye=state.eye>1.3?1.15:1.55; applyState(); }
+  if(e.code==='KeyN'){ state.noclip=!state.noclip; }
+  if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].indexOf(e.code)>=0) e.preventDefault();
+});
+window.addEventListener('keyup',e=>{ keys[e.code]=false; });
+window.addEventListener('blur',()=>{ for(const k in keys) keys[k]=false; });
+
+let locked=false, dragging=false;
+function look(dx,dy){ P.yaw-=dx*0.0024; P.pitch=Math.max(-1.45,Math.min(1.45,P.pitch-dy*0.0024)); }
+canvas.addEventListener('click',()=>{ canvas.focus(); if(!locked){ try{ const r=canvas.requestPointerLock&&canvas.requestPointerLock(); if(r&&r.catch) r.catch(()=>{}); }catch(e){} } });
+document.addEventListener('pointerlockchange',()=>{ locked=document.pointerLockElement===canvas; canvas.classList.toggle('locked',locked); $('cross').style.display=locked?'block':'none';
+  $('hint').textContent=locked?'W A S D・矢印キーで移動 ／ Shiftで速く ／ 1〜4 天井 ／ 5・6 と通り ／ C 座る ／ Escでマウスを解除':'画面をクリックして開始 ／ W A S D・矢印キーで移動 ／ マウスで見回す ／ Shiftで速く ／ Escで解除'; });
+canvas.addEventListener('mousedown',()=>{ dragging=true; });
+window.addEventListener('mouseup',()=>{ dragging=false; });
+window.addEventListener('mousemove',e=>{ if(locked) look(e.movementX,e.movementY); else if(dragging) look(-e.movementX*1.2,-e.movementY*1.2); });
+
+const ray=new THREE.Raycaster(), DOWN=new THREE.Vector3(0,-1,0), o=new THREE.Vector3(), dir=new THREE.Vector3();
+const R=0.26;
+function blocked(mx,mz){
+  const len=Math.hypot(mx,mz); if(len<1e-6) return false;
+  dir.set(mx/len,0,mz/len);
+  for(const h of [0.30,0.70,1.07,1.45]){
+    o.set(P.x,P.feet+h,P.z); ray.set(o,dir); ray.far=len+(h<0.5?0.12:R);
+    if(ray.intersectObjects(colliders,false).length) return true;
+  }
+  return false;
+}
+function groundAt(){
+  o.set(P.x,P.feet+0.30,P.z); ray.set(o,DOWN); ray.far=6;
+  const h=ray.intersectObjects(colliders,false); return h.length?h[0].point.y:null;
+}
+function step(dt){
+  const f=(keys.KeyW||keys.ArrowUp?1:0)-(keys.KeyS||keys.ArrowDown?1:0), s=(keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0);
+  if(f||s){
+    const sp=(keys.ShiftLeft||keys.ShiftRight?3.4:1.7)*dt/Math.hypot(f,s);
+    const sy=Math.sin(P.yaw), cy=Math.cos(P.yaw);
+    const mx=(-sy*f+cy*s)*sp, mz=(-cy*f-sy*s)*sp;
+    if(state.noclip){ P.x+=mx; P.z+=mz; }
+    else{ if(!blocked(mx,0)) P.x+=mx; if(!blocked(0,mz)) P.z+=mz; }
+  }
+  if(state.noclip){ if(keys.KeyE) P.feet+=1.5*dt; if(keys.KeyQ) P.feet-=1.5*dt; }
+  else{ const g=groundAt(); if(g!==null){ const d=g-P.feet; P.feet+= d>0 ? Math.min(d,dt*3.5) : Math.max(d,-dt*6); } }
+  camera.position.set(P.x,P.feet+camEye,P.z); camera.rotation.set(P.pitch,P.yaw,0);
+}
+let camEye=1.55;
+
+function resize(){ const w=canvas.clientWidth,h=canvas.clientHeight; if(!w||!h) return; renderer.setSize(w,h,false); camera.aspect=w/h; camera.updateProjectionMatrix(); }
+window.addEventListener('resize',resize); if(window.ResizeObserver) new ResizeObserver(resize).observe(document.body);
+
+const where=$('where');
+let last=performance.now(), tick=0;
+function loop(now){
+  requestAnimationFrame(loop);
+  const dt=Math.min(0.05,(now-last)/1000); last=now;
+  camEye+=(state.eye-camEye)*Math.min(1,dt*8);
+  step(dt); renderer.render(scene,camera);
+  if((tick++%12)===0){
+    const fl=P.feet>1.6?'2階':'1階';
+    where.textContent=fl+' ／ 目線 '+(P.feet+camEye-(P.feet>1.6?FL2:FL1)).toFixed(2)+' m'+(state.noclip?' ／ 壁抜け中 (Q・Eで上下)':'');
+  }
+}
+
+fetch('model.json').then(r=>{ if(!r.ok) throw new Error(r.status); return r.json(); }).then(recs=>{
+  buildModel(recs); applyState(); goView('ent'); resize(); msg.style.display='none'; window.__ready=true; requestAnimationFrame(loop);
+}).catch(e=>{ msg.textContent='モデルを読み込めませんでした。ページを開き直してください。'; });
+window.__twin={P,state,applyState,goView,sim:function(n,k){ keys[k||'KeyW']=true; for(let i=0;i<n;i++) step(0.03); keys[k||'KeyW']=false; return JSON.stringify(P); }};
+})();
+</script>
+</body>
+</html>

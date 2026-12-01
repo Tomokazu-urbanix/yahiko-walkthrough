@@ -105,7 +105,7 @@ select{width:auto}
         <div class="grid" id="eye">
           <button type="button" data-v="1.55">立つ 1.55m</button><button type="button" data-v="1.15"><kbd>C</kbd>座る 1.15m</button>
         </div></section>
-      <div class="help">図面から起こしたモデルです。高さと納まりには仮定を含みます。扉は近づくと開きます。玄関から外にも出られます。<kbd>L</kbd> で昼と夜を切り替えます。<kbd>N</kbd> で壁を通り抜けられます。平面ビューでは、クリックした場所に立てます。</div>
+      <div class="help">図面から起こしたモデルです。高さと納まりには仮定を含みます。扉は近づくと開きます。玄関から外にも出られます。<kbd>L</kbd> で昼と夜を切り替えます。<br><span id="build"></span><kbd>N</kbd> で壁を通り抜けられます。平面ビューでは、クリックした場所に立てます。</div>
     </div>
 
     <div class="pane" id="pane-memo">
@@ -168,6 +168,7 @@ select{width:auto}
 (function(){
 "use strict";
 const $=id=>document.getElementById(id);
+const BUILD="2026-12-01 18:15";   // 公開のたびに更新する版の印。モデルの読み込みにも付けて、古い版がブラウザに残らないようにする
 const msg=$('msg');
 if(!window.THREE){ msg.textContent='3Dライブラリを読み込めませんでした。ネットワークを確認して開き直してください。'; return; }
 const canvas=$('c');
@@ -735,10 +736,10 @@ function loop(now){
   if((tick++%12)===0){ const up=P.feet>1.6; const hr=state.view==='3d'?headroom():null; where.textContent=(P.feet<0.15?'屋外':(up?'2階':'1階'))+' ／ 目線 '+camEye.toFixed(2)+' m'+(hr!==null?' ／ 頭上まで '+hr.toFixed(2)+' m':'')+(state.noclip?' ／ 壁抜け中 (Q・Eで上下)':''); }
 }
 
-fetch('model.json').then(r=>{ if(!r.ok) throw new Error(r.status); return r.json(); }).then(recs=>{
+fetch('model.json?v='+BUILD).then(r=>{ if(!r.ok) throw new Error(r.status); return r.json(); }).then(recs=>{
   buildModel(recs); setupDoors(); applyFixed();
   let stored=null; try{ stored=JSON.parse(localStorage.getItem(KEY)||'null'); }catch(e){}
-  plan=normalize(stored); applyMats(); renderAll(); syncEye(); setTab('walk'); flush(); goView('ent'); resize(); msg.style.display='none'; window.__ready=true; requestAnimationFrame(loop);
+  plan=normalize(stored); applyMats(); renderAll(); syncEye(); setTab('walk'); flush(); $('build').textContent='版：'+BUILD; goView('ent'); resize(); msg.style.display='none'; window.__ready=true; requestAnimationFrame(loop);
   if(!stored){ fetch('plan.json').then(r=>r.ok?r.json():null).then(p=>{ if(p){ plan=normalize(p); applyMats(); renderAll(); } }).catch(()=>{}); }
 }).catch(e=>{ msg.textContent='モデルを読み込めませんでした。ページを開き直してください。'; console.error(e); });
 window.__twin={P,state,goView,setTab,setView,doors,headroom,setNight,FORM,loadCollected,renderMemos,drawPins,get plan(){ return plan; },sim:function(n,k){ keys[k||'KeyW']=true; for(let i=0;i<n;i++){ step(0.03); updateDoors(); } keys[k||'KeyW']=false; return JSON.stringify(P); }};

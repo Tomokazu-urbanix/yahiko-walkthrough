@@ -97,12 +97,14 @@ select{width:auto}
           <button type="button" data-v="s5">2階 窓側</button><button type="button" data-v="stair">階段の下</button>
           <button type="button" data-v="lab">クローズドラボ</button><button type="button" data-v="wc">洗面・トイレ</button>
           <button type="button" data-v="pantry">食品庫</button><button type="button" data-v="locker">更衣室</button>
+          <button type="button" data-v="shop">物販ディスプレイ</button><button type="button" data-v="kitchen">カウンターの中</button>
+          <button type="button" data-v="ext">外観(道路側)</button><button type="button" data-v="tree">木の下のベンチ</button>
         </div></section>
       <section><h2>目線の高さ</h2>
         <div class="grid" id="eye">
           <button type="button" data-v="1.55">立つ 1.55m</button><button type="button" data-v="1.15"><kbd>C</kbd>座る 1.15m</button>
         </div></section>
-      <div class="help">図面から起こしたモデルです。高さと納まりには仮定を含みます。扉は近づくと開きます。<kbd>N</kbd> で壁を通り抜けられます。平面ビューでは、クリックした場所に立てます。</div>
+      <div class="help">図面から起こしたモデルです。高さと納まりには仮定を含みます。扉は近づくと開きます。玄関から外にも出られます。<kbd>N</kbd> で壁を通り抜けられます。平面ビューでは、クリックした場所に立てます。</div>
     </div>
 
     <div class="pane" id="pane-memo">
@@ -178,7 +180,7 @@ renderer.shadowMap.enabled=true; renderer.shadowMap.type=THREE.PCFSoftShadowMap;
 
 const FL1=0.2, FL2=3.05, BW=11.83, BD=7.28;
 const scene=new THREE.Scene(); scene.background=new THREE.Color(0xdfe9ee);
-const camera=new THREE.PerspectiveCamera(68,1,0.05,300); camera.rotation.order='YXZ';
+const camera=new THREE.PerspectiveCamera(68,1,0.05,1500); camera.rotation.order='YXZ';
 const ortho=new THREE.OrthographicCamera(-8,8,6,-6,0.1,200); ortho.up.set(0,0,-1); ortho.position.set(BW/2,60,BD/2); ortho.lookAt(BW/2,0,BD/2);
 const clipPlane=new THREE.Plane(new THREE.Vector3(0,-1,0),100);
 
@@ -190,7 +192,7 @@ const sun=new THREE.DirectionalLight(0xfff1dc,1.7);
 const travel=new THREE.Vector3(0.50,-0.62,-0.55).normalize();
 sun.target.position.set(5.9,2.5,3.6); sun.position.copy(sun.target.position).addScaledVector(travel,-40);
 sun.castShadow=true; sun.shadow.mapSize.set(4096,4096);
-Object.assign(sun.shadow.camera,{left:-13,right:13,top:11,bottom:-11,near:5,far:80});
+Object.assign(sun.shadow.camera,{left:-19,right:19,top:15,bottom:-15,near:5,far:90});
 sun.shadow.bias=-0.0006; sun.shadow.normalBias=0.03;
 scene.add(sun,sun.target);
 [[3.2,4.6,2.7,0.38],[9.0,4.7,1.9,0.26],[3.2,2.2,6.3,0.22],[3.2,2.4,1.2,0.16],[9.0,2.3,1.9,0.30],[8.0,2.3,6.3,0.16],[10.9,2.3,4.5,0.14],[10.6,2.3,6.2,0.14]].forEach(a=>{ const p=new THREE.PointLight(0xfff0dd,a[3],9,2); p.position.set(a[0],a[1],a[2]); scene.add(p); });
@@ -224,10 +226,17 @@ const MATDEF={
   wall_white:[[0.86,0.855,0.84],[0.86,0.855,0.84],0.9,0,1,null,1.2], mortar:[[0.33,0.33,0.32],[0.47,0.465,0.45],0.55,0,0,'plain',2.4],
   concrete:[[0.42,0.42,0.41],[0.58,0.57,0.55],0.85,0], brick:[[0.45,0.20,0.12],[0.68,0.36,0.22],0.9,0,0,'plain',0.6],
   kamado:[[0.80,0.76,0.66],[0.80,0.76,0.66],0.95,0], melamine:[[0.9,0.9,0.9],[0.9,0.9,0.9],0.3,0], tile:[[0.86,0.86,0.84],[0.86,0.86,0.84],0.25,0,0,null,0.6],
-  stainless:[[0.62,0.62,0.63],[0.62,0.62,0.63],0.35,0.25], sink:[[0.25,0.25,0.26],[0.25,0.25,0.26],0.35,0.3],
+  stainless:[[0.60,0.60,0.61],[0.60,0.60,0.61],0.38,0.3], st_door:[[0.50,0.50,0.51],[0.50,0.50,0.51],0.34,0.3], sink:[[0.25,0.25,0.26],[0.25,0.25,0.26],0.35,0.3],
+  rubber:[[0.03,0.03,0.03],[0.03,0.03,0.03],0.8,0], glass_black:[[0.02,0.025,0.03],[0.02,0.025,0.03],0.08,0.2], iron:[[0.035,0.035,0.04],[0.035,0.035,0.04],0.55,0.3],
+  copper:[[0.72,0.40,0.22],[0.72,0.40,0.22],0.35,0.5], ceramic:[[0.90,0.89,0.85],[0.90,0.89,0.85],0.35,0], ceramic_blue:[[0.16,0.24,0.42],[0.16,0.24,0.42],0.35,0],
+  ceramic_brown:[[0.30,0.18,0.10],[0.30,0.18,0.10],0.5,0], kraft:[[0.62,0.48,0.30],[0.62,0.48,0.30],0.85,0], label:[[0.92,0.90,0.84],[0.92,0.90,0.84],0.8,0],
+  bottle_brown:[[0.16,0.08,0.03],[0.16,0.08,0.03],0.15,0], bottle_green:[[0.05,0.16,0.08],[0.05,0.16,0.08],0.15,0], cloth_indigo:[[0.07,0.11,0.25],[0.07,0.11,0.25],0.9,0],
+  cloth_red:[[0.55,0.12,0.10],[0.55,0.12,0.10],0.9,0], tin:[[0.70,0.62,0.38],[0.70,0.62,0.38],0.4,0.4], rice:[[0.93,0.92,0.88],[0.93,0.92,0.88],0.7,0],
+  box_green:[[0.20,0.36,0.24],[0.20,0.36,0.24],0.7,0], box_ochre:[[0.78,0.60,0.22],[0.78,0.60,0.22],0.7,0], miso:[[0.55,0.33,0.14],[0.55,0.33,0.14],0.5,0], pickle:[[0.72,0.20,0.30],[0.72,0.20,0.30],0.4,0],
+  bark:[[0.10,0.07,0.05],[0.20,0.15,0.10],0.9,0], soil:[[0.10,0.07,0.05],[0.10,0.07,0.05],1,0],
   steel:[[0.10,0.10,0.11],[0.10,0.10,0.11],0.45,0.3], black_metal:[[0.02,0.02,0.02],[0.02,0.02,0.02],0.4,0.3],
   black:[[0.012,0.012,0.012],[0.012,0.012,0.012],0.5,0], roof_black:[[0.012,0.012,0.013],[0.012,0.012,0.013],0.42,0.3],
-  yakisugi:[[0.010,0.010,0.011],[0.045,0.043,0.042],0.62,0], gravel:[[0.36,0.34,0.30],[0.60,0.57,0.51],0.95,0],
+  yakisugi:[[0.014,0.014,0.015],[0.05,0.048,0.046],0.62,0,1,'boards',1.08], gravel:[[0.36,0.34,0.30],[0.60,0.57,0.51],0.95,0,0,'plain',1.5],
   leaf:[[0.05,0.14,0.03],[0.20,0.36,0.08],0.8,0], uplight:[[1,0.8,0.5],[1,0.8,0.5],0.5,0]
 };
 const BOOK=[[0.55,0.16,0.12],[0.14,0.25,0.42],[0.75,0.62,0.30],[0.20,0.38,0.26],[0.80,0.76,0.68],[0.42,0.30,0.45],[0.25,0.25,0.27]];
@@ -249,7 +258,7 @@ function material(name){
 }
 
 /* ---- model */
-const groups=[];
+const groups=[], terrain=[];
 function b64(s){ const bin=atob(s), u=new Uint8Array(bin.length); for(let i=0;i<bin.length;i++) u[i]=bin.charCodeAt(i); return u; }
 function buildModel(recs){
   recs.forEach(r=>{
@@ -276,8 +285,16 @@ function buildModel(recs){
     mesh.userData.mat=mname;
     scene.add(mesh); groups.push({tag:r.tag,col:r.col,mesh,mat:mname});
   });
-  const gr=new THREE.Mesh(new THREE.PlaneGeometry(400,400),new THREE.MeshStandardMaterial({color:0x8b8f7c,roughness:1}));
-  gr.rotation.x=-Math.PI/2; gr.position.y=-0.01; gr.receiveShadow=true; scene.add(gr);
+  const flat=(w,d,x,z,y,col)=>{ const m=new THREE.Mesh(new THREE.PlaneGeometry(w,d),new THREE.MeshStandardMaterial({color:col,roughness:1,clippingPlanes:[clipPlane]})); m.rotation.x=-Math.PI/2; m.position.set(x,y,z); m.receiveShadow=true; scene.add(m); terrain.push(m); return m; };
+  flat(1200,1200,6,4,-0.03,0x4f7038);            // 草地
+  flat(1200,6.6,6,15.2,-0.02,0x55585a);          // 前面道路(東側)
+  // 西の山並み(弥彦山のイメージ)。遠景の背景で、実際の稜線ではない
+  const ridge=(zz,h,col,seed)=>{ const pts=[], N=90; let s=seed; const rnd=()=>{ s=(s*16807)%2147483647; return s/2147483647; };
+    const ph=[rnd()*6,rnd()*6,rnd()*6];
+    const sh=new THREE.Shape(); sh.moveTo(-900,0);
+    for(let i=0;i<=N;i++){ const t=i/N, x=-900+1800*t; const y=h*(0.45+0.55*Math.exp(-Math.pow((t-0.46)/0.16,2))+0.22*Math.exp(-Math.pow((t-0.63)/0.07,2))+0.05*Math.sin(t*23+ph[0])+0.03*Math.sin(t*61+ph[1])); sh.lineTo(x,Math.max(4,y)); }
+    sh.lineTo(900,0); const m=new THREE.Mesh(new THREE.ShapeGeometry(sh),new THREE.MeshBasicMaterial({color:col,fog:false})); m.position.set(6,-1,zz); scene.add(m); };
+  ridge(-900,230,0x9db3bd,7); ridge(-620,150,0x6f8f86,13); ridge(-380,60,0x55775e,29);
 }
 
 /* ---- 見えない柵 : 階段の吹抜側 */
@@ -310,7 +327,7 @@ function applyFixed(){
     else if(t==='ww'||t.indexOf('tA_')===0) v=false;
     else if(doors[t]&&doors[t].open) v=false;
     g.mesh.visible=v; });
-  colliders=groups.filter(g=>g.col&&g.mesh.visible).map(g=>g.mesh).concat(guards);
+  colliders=groups.filter(g=>g.col&&g.mesh.visible).map(g=>g.mesh).concat(guards,terrain);
   pickables=groups.filter(g=>g.mesh.visible).map(g=>g.mesh);
 }
 
@@ -319,6 +336,7 @@ const P={x:3.6,z:6.5,feet:FL1,yaw:0,pitch:0};
 const VIEWS={
   ent:[3.6,6.7,FL1,1.55, 3.3,1.0,2.4], s1:[5.9,5.0,FL1,1.55, 0.6,1.2,3.0], s2:[1.0,4.9,FL1,1.55, 6.37,1.9,4.2],
   s3:[11.3,0.7,FL2,1.55, 2.0,3.6,4.3], s5:[6.9,3.0,FL2,1.15, 11.83,2.3,4.3], stair:[5.6,4.1,FL1,1.55, 9.6,4.1,3.2],
+  shop:[2.55,6.3,FL1,1.55, 3.8,4.9,0.95], kitchen:[4.9,1.3,FL1,1.55, 1.2,1.0,1.0], ext:[1.5,14.0,0,1.55, 6.4,5.0,2.9], tree:[8.2,10.9,0,1.55, 11.0,8.95,2.2],
   lab:[6.9,1.25,FL1,1.55, 10.6,1.6,1.5], wc:[7.9,5.75,FL1,1.55, 7.9,7.1,1.2], pantry:[11.35,5.1,FL1,1.55, 10.4,4.2,1.2], locker:[11.3,5.9,FL1,1.55, 10.0,7.0,1.2]
 };
 function faceTo(tx,ty,tz){ const dx=tx-P.x, dz=tz-P.z, dy=ty-(P.feet+state.eye); P.yaw=Math.atan2(-dx,-dz); P.pitch=Math.max(-1.3,Math.min(1.3,Math.atan2(dy,Math.hypot(dx,dz)))); }
@@ -653,7 +671,7 @@ const R=0.26;
 function blocked(mx,mz){
   const len=Math.hypot(mx,mz); if(len<1e-6) return false;
   dir.set(mx/len,0,mz/len);
-  for(const h of [0.30,0.70,1.07,1.45]){ o.set(P.x,P.feet+h,P.z); ray.set(o,dir); ray.far=len+(h<0.5?0.12:R); if(ray.intersectObjects(colliders,false).length) return true; }
+  for(const h of [0.30,0.50,0.70,0.76,0.83,0.90,1.07,1.45]){ o.set(P.x,P.feet+h,P.z); ray.set(o,dir); ray.far=len+(h<0.5?0.12:R); if(ray.intersectObjects(colliders,false).length) return true; }
   return false;
 }
 function groundAt(){ o.set(P.x,P.feet+0.30,P.z); ray.set(o,DOWN); ray.far=6; const h=ray.intersectObjects(colliders,false); return h.length?h[0].point.y:null; }
@@ -666,6 +684,7 @@ function step(dt){
     const mx=(-sy*f+cy*s)*sp, mz=(-cy*f-sy*s)*sp;
     if(state.noclip){ P.x+=mx; P.z+=mz; } else { if(!blocked(mx,0)) P.x+=mx; if(!blocked(0,mz)) P.z+=mz; }
   }
+  P.x=Math.max(-14,Math.min(26,P.x)); P.z=Math.max(-9,Math.min(17.5,P.z));
   if(state.noclip){ if(keys.KeyE) P.feet+=1.5*dt; if(keys.KeyQ) P.feet-=1.5*dt; }
   else{ const g=groundAt(); if(g!==null){ const d=g-P.feet; P.feet+= d>0 ? Math.min(d,dt*3.5) : Math.max(d,-dt*6); } }
   camera.position.set(P.x,P.feet+camEye,P.z); camera.rotation.set(P.pitch,P.yaw,0);

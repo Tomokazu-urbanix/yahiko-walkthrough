@@ -172,7 +172,7 @@ select{width:auto}
 (function(){
 "use strict";
 const $=id=>document.getElementById(id);
-const BUILD="2026-12-01 18:40";   // 公開のたびに更新する版の印。モデルの読み込みにも付けて、古い版がブラウザに残らないようにする
+const BUILD="2026-12-07 17:50";   // 公開のたびに更新する版の印。モデルの読み込みにも付けて、古い版がブラウザに残らないようにする
 const msg=$('msg');
 if(!window.THREE){ msg.textContent='3Dライブラリを読み込めませんでした。ネットワークを確認して開き直してください。'; return; }
 const canvas=$('c');
@@ -184,7 +184,7 @@ renderer.outputEncoding=THREE.sRGBEncoding;
 renderer.toneMapping=THREE.ACESFilmicToneMapping; renderer.toneMappingExposure=0.82;
 renderer.shadowMap.enabled=true; renderer.shadowMap.type=THREE.PCFSoftShadowMap;
 
-const FL1=0.2, FL2=3.05, BW=11.83, BD=7.28;
+const FL1=0.2, FL2=3.1175, BW=11.83, BD=7.28;
 const scene=new THREE.Scene(); scene.background=new THREE.Color(0xdfe9ee);
 const camera=new THREE.PerspectiveCamera(68,1,0.05,1500); camera.rotation.order='YXZ';
 const ortho=new THREE.OrthographicCamera(-8,8,6,-6,0.1,200); ortho.up.set(0,0,-1); ortho.position.set(BW/2,60,BD/2); ortho.lookAt(BW/2,0,BD/2);
